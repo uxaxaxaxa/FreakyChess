@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreakyChess</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: #000; background-image: url('wood_texture.jpg'); background-size: cover; background-position: center; color: #fff; font-family: 'Courier New', Courier, monospace; height: 100vh; overflow: hidden; transition: box-shadow 0.3s ease, filter 0.5s ease; }
+        
+        body.chess-check { box-shadow: inset 0 0 100px 20px rgba(255, 0, 0, 0.7); }
+        body.chess-win { box-shadow: inset 0 0 150px 30px rgba(0, 255, 0, 0.6); }
+        body.rage-mode { filter: grayscale(100%) contrast(1.35); }
+        /* Затемнение — отдельный слой: оно не меняет яркость лазера и вспышки. */
+        body.dark-mode #dark-overlay { opacity: 1; }
+        body.slow-motion { filter: blur(2px) grayscale(50%); transition: filter 2s ease; }
+
+        #main-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; position: absolute; top: 0; left: 0; z-index: 100; }
+        .site-title { font-size: 2.5rem; text-transform: uppercase; letter-spacing: 5px; color: #fff; margin-bottom: 40px; text-align: center; }
+        .cards-container { display: flex; justify-content: center; width: 100%; max-width: 1000px; padding: 0 20px; gap: 60px; }
+        .player-wrapper { display: flex; flex-direction: column; align-items: center; width: 320px; cursor: pointer; transition: transform 0.3s ease; }
+        .player-wrapper:hover { transform: scale(1.05); }
+        .photo-card { width: 100%; height: 420px; background-color: #333; border-radius: 15px; background-size: cover; background-position: center; background-repeat: no-repeat; border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); transition: border-color 0.3s ease; }
+        .player-wrapper:hover .photo-card { border-color: #ccc; }
+        .divider { width: 80%; height: 2px; background-color: #fff; -webkit-mask-image: linear-gradient(to right, transparent 0%, black 15%, black 85%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, black 15%, black 85%, transparent 100%); margin: 15px 0 10px 0; transition: width 0.3s ease; }
+        .player-wrapper:hover .divider { width: 100%; }
+        .player-name { font-size: 1.2rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; transition: font-size 0.3s ease; text-align: center; }
+        .player-wrapper:hover .player-name { font-size: 1.4rem; }
+        
+        #difficulty-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s ease; z-index: 200; }
+        #difficulty-screen.active { opacity: 1 !important; visibility: visible !important; }
+        .difficulty-header { font-size: 2rem; font-weight: bold; text-transform: uppercase; color: #ff4500; margin-bottom: 20px; text-shadow: 0 0 10px #ff4500; }
+        .difficulty-list { display: flex; flex-direction: column; gap: 15px; width: 90%; max-width: 600px; }
+        .diff-btn { display: flex; justify-content: space-between; align-items: center; padding: 15px 30px; font-size: 1.2rem; font-weight: bold; color: #fff; border: none; border-radius: 5px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; opacity: 0; transform: scaleX(0); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease; position: relative; overflow: hidden; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); will-change: transform, opacity; }
+        .diff-btn.show { transform: scaleX(1); opacity: 1; }
+        .diff-btn:hover { filter: brightness(1.2); }
+        .diff-btn[data-level="newbie"] { background: linear-gradient(to bottom, #40E0D0, #008B8B); }
+        .diff-btn[data-level="very-easy"] { background: linear-gradient(to bottom, #98FB98, #2E8B57); }
+        .diff-btn[data-level="easy"] { background: linear-gradient(to bottom, #32CD32, #006400); }
+        .diff-btn[data-level="normal"] { background: linear-gradient(to bottom, #FFD700, #B8860B); }
+        .diff-btn[data-level="hard"] { background: linear-gradient(to bottom, #FF4500, #8B0000); }
+        .diff-btn[data-level="ultra-hard"] { background: linear-gradient(to bottom, #8B0000, #2F0000); }
+        .diff-btn[data-level="impossible"] { background: linear-gradient(to bottom, #8A2BE2, #4B0082); }
+        .back-btn-container { margin-top: 40px; opacity: 0; transition: opacity 0.3s ease; }
+        .back-btn-container.show { opacity: 1; }
+        #back-btn { padding: 10px 40px; background: transparent; color: #fff; border: 2px solid #fff; font-family: inherit; font-size: 1.2rem; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        #back-btn:hover { background: #fff; color: #000; }
+
+        #game-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: none; justify-content: center; align-items: center; z-index: 300; background-color: rgba(0,0,0,0.8); }
+        #game-screen.active { display: flex; }
+        .center-column { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 15px; }
+        .bot-panel { display: flex; align-items: center; justify-content: center; gap: 20px; height: 120px; position: relative; }
+        .player-panel { display: flex; align-items: center; justify-content: center; gap: 20px; height: 120px; }
+        .character-card { display: flex; flex-direction: column; align-items: center; width: 150px; position: relative; z-index: 10; }
+        .character-face-container { width: 90px; height: 90px; border: 2px solid #fff; border-radius: 50%; overflow: hidden; position: relative; box-shadow: 0 0 15px rgba(255,255,255,0.2); margin-bottom: 5px; }
+        .character-face-container img, .character-face-container video { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; transition: opacity 0.2s ease; }
+        .character-name { font-size: 0.9rem; font-weight: bold; text-transform: uppercase; color: #ff4500; text-align: center; }
+        .speech-bubble { background-color: #222; border: 2px solid #fff; border-radius: 15px; padding: 12px 20px; font-size: 1rem; max-width: 350px; min-width: 200px; text-align: center; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.3s ease; z-index: 10; }
+        .speech-bubble::after { content: ''; position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); border-width: 10px 10px 0; border-style: solid; border-color: #222 transparent transparent; }
+        .speech-bubble.active { opacity: 1; }
+        .board-wrapper { width: 500px; box-shadow: 0 0 30px rgba(0,0,0,0.8); border: 5px solid #333; background-color: #ccc; position: relative; }
+        #myBoard { width: 100%; }
+        .history-panel { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.9); border: 1px solid #fff; border-radius: 10px; padding: 15px; width: 220px; height: 70%; display: flex; flex-direction: column; overflow: hidden; }
+        .history-title { font-size: 1.2rem; font-weight: bold; text-align: center; margin-bottom: 10px; border-bottom: 1px solid #555; padding-bottom: 10px; }
+        .history-list { flex-grow: 1; overflow-y: auto; font-size: 0.9rem; line-height: 1.5; }
+        .history-item { padding: 5px; border-bottom: 1px solid #333; cursor: pointer; transition: background 0.2s; }
+        .history-item:hover { background: rgba(255,255,255,0.1); }
+
+        .highlight-hint { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.2); position: relative; cursor: pointer; }
+        .highlight-hint::after { content: ''; width: 30%; height: 30%; background-color: rgba(0, 0, 0, 0.4); border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+        .highlight-capture { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.2); position: relative; cursor: pointer; }
+        .highlight-capture::after { content: ''; width: 85%; height: 85%; border: 4px solid rgba(0, 0, 0, 0.4); border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+
+        #dark-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); opacity: 0; pointer-events: none; z-index: 900; transition: opacity 0.3s ease; }
+        #laser-beam { position: fixed; background: #ffea00; height: 12px; width: 0; transform-origin: left center; z-index: 9999; opacity: 0; pointer-events: none; border-radius: 999px; box-shadow: 0 0 8px #fff, 0 0 18px #ffea00, 0 0 35px #ffea00, 0 0 65px #ffb700, 0 0 100px #ff9500; }
+        #flash-overlay { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 10000; }
+        
+        #cooked-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, rgba(184, 91, 24, 0.94), rgba(75, 30, 8, 0.97)); display: flex; align-items: center; justify-content: center; z-index: 1001; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        #cooked-overlay.active { opacity: 1; }
+        #cooked-text { font-size: 8rem; font-weight: bold; color: #ffd08a; text-shadow: 0 0 12px #3b1605, 0 0 30px #a84c12; transform: scale(0.5); transition: transform 0.3s ease; }
+        #cooked-overlay.active #cooked-text { transform: scale(1); }
+
+        #winning-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 255, 0, 0.3); display: flex; align-items: center; justify-content: center; z-index: 1001; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        #winning-overlay.active { opacity: 1; }
+        #winning-text { font-size: 8rem; font-weight: bold; color: #fff; text-shadow: 0 0 20px #0f0, 0 0 40px #0f0; transform: scale(0.5); transition: transform 0.3s ease; }
+        #winning-overlay.active #winning-text { transform: scale(1); }
+
+        #rage-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #000; display: flex; align-items: center; justify-content: center; z-index: 2000; opacity: 0; visibility: hidden; transition: opacity 0.5s ease, visibility 0.5s ease; }
+        #rage-overlay.active { opacity: 1 !important; visibility: visible !important; }
+        #rage-overlay img { width: 100vh; height: 100vh; object-fit: cover; border: none; box-shadow: none; }
+        
+        #exit-game-btn { position: absolute; top: 20px; right: 20px; padding: 8px 15px; background: rgba(0,0,0,0.8); color: #fff; border: 1px solid #fff; cursor: pointer; font-family: inherit; font-weight: bold; transition: 0.3s; z-index: 400; }
+        #music-toggle { position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background-color: rgba(0, 0, 0, 0.8); color: #fff; border: 1px solid #fff; border-radius: 5px; cursor: pointer; font-family: inherit; font-weight: bold; z-index: 400; transition: background 0.3s; }
+        .license-box { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%) translateY(100%); background-color: rgba(0, 0, 0, 0.85); padding: 15px 30px; border-radius: 10px 10px 0 0; font-size: 0.8rem; text-align: center; line-height: 1.5; border: 1px solid rgba(255, 255, 255, 0.3); border-bottom: none; transition: transform 0.4s ease-in-out; z-index: 450; width: 90%; max-width: 600px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .license-box.show { transform: translateX(-50%) translateY(0); }
+        .license-box a { color: #ccc; text-decoration: none; }
+        .volume-container { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 300px; margin-top: 5px; }
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255, 255, 255, 0.3); border-radius: 2px; }
+        input[type=range]::-webkit-slider-thumb { height: 16px; width: 16px; border-radius: 50%; background: #fff; cursor: pointer; -webkit-appearance: none; margin-top: -6px; box-shadow: 0 0 5px rgba(0,0,0,0.5); }
+
+        #promotion-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 5000; justify-content: center; align-items: center; flex-direction: column; }
+        #promotion-modal.active { display: flex; }
+        #promotion-modal h3 { font-size: 2rem; margin-bottom: 20px; color: #fff; text-shadow: 0 0 10px #ff4500; }
+        .promo-options { display: flex; gap: 20px; }
+        .promo-btn { width: 80px; height: 80px; background-color: #333; border: 2px solid #fff; border-radius: 10px; background-size: cover; background-position: center; cursor: pointer; transition: transform 0.2s; }
+        .promo-btn:hover { transform: scale(1.1); border-color: #ff4500; }
+    </style>
+</head>
+<body>
+
+    <div id="main-screen">
+        <h1 class="site-title">FreakyChess</h1>
+        <div class="cards-container">
+            <div class="player-wrapper" onclick="openDifficultyScreen('gotham')">
+                <div class="photo-card" style="background-image: url('pics/gothamfreak/gothamfreak_avatar.png');"></div>
+                <div class="divider"></div>
+                <div class="player-name">GoThamFreakChess</div>
+            </div>
+            <div class="player-wrapper" onclick="openDifficultyScreen('mrwhat')">
+                <div class="photo-card" style="background-image: url('pics/mrwhat/mrwhat_avatar.png');"></div>
+                <div class="divider"></div>
+                <div class="player-name">MrWhat</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="difficulty-screen">
+        <div class="difficulty-header" id="difficulty-name">GoThamFreakChess</div>
+        <div class="difficulty-list" id="difficulty-list">
+            <button class="diff-btn" data-level="newbie" data-depth="1" data-elo="150" onmouseenter="playHoverSound()"><span>NEWBIE</span> <span>150</span></button>
+            <button class="diff-btn" data-level="very-easy" data-depth="2" data-elo="300" onmouseenter="playHoverSound()"><span>VERY EASY</span> <span>300</span></button>
+            <button class="diff-btn" data-level="easy" data-depth="4" data-elo="500" onmouseenter="playHoverSound()"><span>EASY</span> <span>500</span></button>
+            <button class="diff-btn" data-level="normal" data-depth="6" data-elo="750" onmouseenter="playHoverSound()"><span>NORMAL</span> <span>750</span></button>
+            <button class="diff-btn" data-level="hard" data-depth="9" data-elo="1000" onmouseenter="playHoverSound()"><span>HARD</span> <span>1000</span></button>
+            <button class="diff-btn" data-level="ultra-hard" data-depth="12" data-elo="1500" onmouseenter="playHoverSound()"><span>ULTRA HARD</span> <span>1500</span></button>
+            <button class="diff-btn" data-level="impossible" data-depth="15" data-elo="2000" onmouseenter="playHoverSound()"><span>IMPOSSIBLE</span> <span>2000</span></button>
+        </div>
+        <div class="back-btn-container" id="back-btn-container">
+            <button id="back-btn" onclick="closeDifficultyScreen()">BACK</button>
+        </div>
+    </div>
+
+    <div id="game-screen">
+        <button id="exit-game-btn" onclick="exitGame()">✖ EXIT</button>
+
+        <div id="cooked-overlay"><div id="cooked-text">UR COOKED!</div></div>
+        <div id="winning-overlay"><div id="winning-text">WINNING!</div></div>
+
+        <div class="center-column">
+            <div class="bot-panel" id="bot-panel">
+                <div class="character-card">
+                    <div class="character-face-container" id="gotham-face-container">
+                        <img src="pics/gothamfreak/gothamfreak_avatar.png" id="bot-static" alt="Bot">
+                        <img src="pics/gothamfreak/freakygotham.png" id="bot-freak" style="opacity: 0;" alt="Freaky">
+                        <video src="pics/gothamfreak/lasereyes.mp4" id="bot-video" style="opacity: 0;" loop muted></video>
+                    </div>
+                    <div class="character-name" id="bot-name-display">GoThamFreakChess</div>
+                </div>
+                <div class="speech-bubble" id="bot-speech">Waiting for your move...</div>
+            </div>
+
+            <div class="board-wrapper" id="board-wrapper">
+                <div id="myBoard"></div>
+            </div>
+
+            <div class="player-panel">
+                <div class="character-card">
+                    <div class="character-face-container" style="display: flex; align-items: center; justify-content: center; background-color: #222; font-size: 0.8rem;">YOU</div>
+                    <div class="character-name" style="color: #fff;">Player</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="history-panel">
+            <div class="history-title">Move History</div>
+            <div class="history-list" id="history-list"></div>
+        </div>
+    </div>
+
+    <!-- Эти слои вынесены за пределы game-screen, чтобы z-index работал поверх затемнения. -->
+    <div id="dark-overlay"></div>
+    <div id="laser-beam"></div>
+    <div id="flash-overlay"></div>
+
+    <div id="rage-overlay">
+        <img src="pics/gothamfreak/freakygotham.png" alt="Rage">
+    </div>
+
+    <div id="promotion-modal">
+        <h3>Choose Promotion</h3>
+        <div class="promo-options">
+            <div class="promo-btn" data-piece="q" style="background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wQ.png');"></div>
+            <div class="promo-btn" data-piece="r" style="background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wR.png');"></div>
+            <div class="promo-btn" data-piece="b" style="background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wB.png');"></div>
+            <div class="promo-btn" data-piece="n" style="background-image: url('https://chessboardjs.com/img/chesspieces/wikipedia/wN.png');"></div>
+        </div>
+    </div>
+
+    <div class="license-box" id="licenseBox">
+        <div>Sleeping Alone by Matthew C. Wright | <a href="https://www.matthewcwright.com/" target="_blank">https://www.matthewcwright.com/</a></div>
+        <div class="volume-container">
+            <label for="volumeSlider">🔊</label>
+            <input type="range" id="volumeSlider" min="0" max="100" value="40">
+        </div>
+    </div>
+
+    <button id="music-toggle" onclick="toggleMusic()">🔊 Enable Music</button>
+
+    <audio id="clickSound" src="sounds/click.mp3"></audio>
+    <audio id="bgMusic" src="sounds/background_music.mp3" loop></audio>
+    <audio id="whooshSound" src="sounds/whoom.mp3"></audio>
+    <audio id="hoverSound" src="sounds/mousehover.mp3"></audio>
+    <audio id="boomSound" src="sounds/gothamfreak/boom.mp3"></audio>
+    <audio id="scaryMusic" src="sounds/gothamfreak/scarymusic.m4a"></audio>
+
+    <script>
+        const botPhrases = {
+            gotham: {
+                start: ["Let's see what you've got.", "Your move."],
+                myMove: ["Interesting.", "Predictable."],
+                capture: ["One less piece.", "That one's gone."],
+                blunder: ["ARE YOU FUCKING SERIOUS RIGHT NOW?", "HOW DO YOU KEEP LOSING PIECES?", "THAT WAS AN AWFUL MOVE."],
+                check: ["Check. You're in trouble."],
+                underPressure: ["...Okay. That's a problem.", "Didn't expect that."],
+                win: ["Checkmate. You're cooked."],
+                lose: ["No... you actually got me.", "That was your game. Fair enough."]
+            },
+            mrwhat: {
+                start: ["Yo, what's up.", "Let's go!"],
+                myMove: ["What? That's your move?", "Wait, what?"],
+                capture: ["", ""],
+                blunder: ["What the fuck, bro?", "What was that?!"],
+                check: ["What? Check? Okay, okay."],
+                underPressure: ["Wait, I'm in trouble.", "Okay, that's not good."],
+                win: ["What? I won! Let's go!"],
+                lose: ["What? No way!"]
+            }
+        };
+
+        const botSounds = {
+            gotham: {
+                start: "",
+                capture: "",
+                blunder: "sounds/gothamfreak/gothamareyourerious.mp3",
+                check: "",
+                underPressure: "",
+                win: "sounds/gothamfreak/gothamfuckyourself.mp3",
+                lose: ""
+            },
+            mrwhat: {
+                start: "",
+                capture: "",
+                blunder: "sounds/mrwhat/mryoupieceofshit.mp3",
+                check: "",
+                underPressure: "",
+                win: "sounds/mrwhat/mrfuckyou.mp3",
+                lose: "sounds/mrwhat/mrwhatthefuck.mp3"
+            }
+        };
+
+        function playSound(id) { const audio = document.getElementById(id); if(audio) { audio.currentTime = 0; audio.play().catch(e => console.log(e)); } }
+        function playHoverSound() { playSound('hoverSound'); }
+
+        let isMusicPlaying = false;
+        const bgMusic = document.getElementById('bgMusic');
+        const musicBtn = document.getElementById('music-toggle');
+        const licenseBox = document.getElementById('licenseBox');
+        const volumeSlider = document.getElementById('volumeSlider');
+        bgMusic.volume = 0.4;
+        volumeSlider.addEventListener('input', function() { bgMusic.volume = this.value / 100; });
+        function toggleMusic() { if (isMusicPlaying) { bgMusic.pause(); musicBtn.innerText = "🔊 Enable Music"; licenseBox.classList.remove('show'); } else { bgMusic.play().catch(e => console.log(e)); musicBtn.innerText = "🔇 Disable Music"; licenseBox.classList.add('show'); } isMusicPlaying = !isMusicPlaying; }
+
+        const difficultyScreen = document.getElementById('difficulty-screen');
+        const mainScreen = document.getElementById('main-screen');
+        const diffBtns = document.querySelectorAll('.diff-btn');
+        const backBtnContainer = document.getElementById('back-btn-container');
+        const difficultyName = document.getElementById('difficulty-name');
+        let isAnimating = false;
+        let currentCharacter = 'gotham'; 
+        let isAnimatingFx = false; 
+        let isGameOver = false;
+
+        function openDifficultyScreen(char) {
+            currentCharacter = char; 
+            if (char === 'gotham') {
+                difficultyName.innerText = 'GoThamFreakChess';
+                difficultyName.style.color = '#ff4500';
+                difficultyName.style.textShadow = '0 0 10px #ff4500';
+            } else {
+                difficultyName.innerText = 'Mr. What';
+                difficultyName.style.color = '#00bfff';
+                difficultyName.style.textShadow = '0 0 10px #00bfff';
+            }
+
+            if (isAnimating) return; isAnimating = true;
+            playSound('clickSound'); difficultyScreen.classList.add('active');
+            diffBtns.forEach(btn => btn.classList.remove('show')); backBtnContainer.classList.remove('show');
+            diffBtns.forEach((btn) => { btn.onclick = () => startGame(btn.dataset.depth, btn.dataset.level, btn.dataset.elo); });
+            diffBtns.forEach((btn, index) => { setTimeout(() => { btn.classList.add('show'); playSound('whooshSound'); }, index * 100 + 100); });
+            setTimeout(() => { backBtnContainer.classList.add('show'); isAnimating = false; }, diffBtns.length * 100 + 300);
+        }
+        function closeDifficultyScreen() { playSound('clickSound'); difficultyScreen.classList.remove('active'); setTimeout(() => { diffBtns.forEach(btn => btn.classList.remove('show')); backBtnContainer.classList.remove('show'); isAnimating = false; }, 400); }
+
+        const gameScreen = document.getElementById('game-screen');
+        const botSpeech = document.getElementById('bot-speech');
+        const historyList = document.getElementById('history-list');
+        const botStatic = document.getElementById('bot-static');
+        const botFreak = document.getElementById('bot-freak');
+        const botVideo = document.getElementById('bot-video');
+        const botNameDisplay = document.getElementById('bot-name-display');
+        
+        let board = null;
+        let game = new Chess(); 
+        let selectedSquare = null;
+        let stockfish = null;
+        let gameDepth = 1;
+        let selectedElo = 150;
+        let stockfishReady = false;
+        let pendingBotMove = false;
+        let stockfishOptions = new Set();
+        let stockfishEloRange = { min: 1320, max: 3190 };
+        let isBotThinking = false;
+        // Храним историю до специальных лазерных ходов: chess.js сбрасывает PGN при загрузке особой позиции.
+        let historyArchive = [];
+        let consecutivePlayerLosses = 0;
+        let lastPlayerLossAt = 0;
+        
+        const laserBeam = document.getElementById('laser-beam');
+        const flashOverlay = document.getElementById('flash-overlay');
+        const cookedOverlay = document.getElementById('cooked-overlay');
+        const winningOverlay = document.getElementById('winning-overlay');
+        const rageOverlay = document.getElementById('rage-overlay');
+        const promotionModal = document.getElementById('promotion-modal');
+        let pendingPromotion = null;
+
+        // Approximate fallback for older Stockfish builds that do not expose UCI_Elo.
+        // Newer builds use UCI_LimitStrength + UCI_Elo whenever the requested rating
+        // is inside the engine's advertised range.
+        function fallbackSkillForElo(elo) {
+            if (elo <= 150) return 0;
+            if (elo <= 300) return 1;
+            if (elo <= 500) return 2;
+            if (elo <= 750) return 4;
+            if (elo <= 1000) return 6;
+            if (elo <= 1500) return 11;
+            return 16;
+        }
+
+        function configureStockfishStrength() {
+            if (!stockfish) return;
+
+            const hasEloLimit = stockfishOptions.has('UCI_LimitStrength') && stockfishOptions.has('UCI_Elo');
+            if (hasEloLimit && selectedElo >= stockfishEloRange.min && selectedElo <= stockfishEloRange.max) {
+                stockfish.postMessage('setoption name UCI_LimitStrength value true');
+                stockfish.postMessage('setoption name UCI_Elo value ' + selectedElo);
+            } else {
+                // Older Stockfish versions commonly support Skill Level (0-20),
+                // but not precise Elo limiting. This is a best-effort approximation.
+                if (stockfishOptions.has('UCI_LimitStrength')) {
+                    stockfish.postMessage('setoption name UCI_LimitStrength value false');
+                }
+                if (stockfishOptions.has('Skill Level')) {
+                    stockfish.postMessage('setoption name Skill Level value ' + fallbackSkillForElo(selectedElo));
+                }
+            }
+            stockfish.postMessage('isready');
+        }
+
+        function initStockfish() {
+            if (!stockfish) {
+                stockfishReady = false;
+                pendingBotMove = false;
+                stockfishOptions = new Set();
+                stockfish = new Worker('stockfish.js');
+                stockfish.onmessage = function(event) {
+                    const line = String(event.data || '').trim();
+
+                    if (line.startsWith('option name ')) {
+                        const match = line.match(/^option name (.+?) type /);
+                        if (match) {
+                            stockfishOptions.add(match[1]);
+                            if (match[1] === 'UCI_Elo') {
+                                const minMatch = line.match(/\bmin (\d+)/);
+                                const maxMatch = line.match(/\bmax (\d+)/);
+                                if (minMatch) stockfishEloRange.min = Number(minMatch[1]);
+                                if (maxMatch) stockfishEloRange.max = Number(maxMatch[1]);
+                            }
+                        }
+                    }
+
+                    if (line === 'uciok') {
+                        configureStockfishStrength();
+                    } else if (line === 'readyok') {
+                        stockfishReady = true;
+                        if (pendingBotMove) {
+                            pendingBotMove = false;
+                            botMove();
+                        }
+                    } else if (line.startsWith('bestmove')) {
+                        const bestMove = line.split(' ')[1];
+                        if (bestMove && bestMove !== '(none)') {
+                            const from = bestMove.substring(0, 2);
+                            const to = bestMove.substring(2, 4);
+                            makeMove(from, to, true, 'q');
+                        }
+                        isBotThinking = false;
+                        document.querySelector('.bot-panel').style.opacity = '1';
+                    }
+                };
+                stockfish.postMessage('uci');
+            }
+        }
+
+        function sayPhrase(category) {
+            const phrases = botPhrases[currentCharacter][category];
+            if (!phrases) return;
+            const randomPhrase = phrases[Math.floor(Math.random() * phrases.length)];
+            
+            if (randomPhrase !== "") {
+                botSpeech.innerText = randomPhrase;
+                botSpeech.classList.add('active');
+            }
+            
+            const soundPath = botSounds[currentCharacter][category];
+            if (soundPath && soundPath !== "" && category !== 'start') {
+                const audio = new Audio(soundPath);
+                audio.play().catch(e => console.log("Звук не загрузился:", e));
+            }
+
+            clearTimeout(window.speechTimeout);
+            window.speechTimeout = setTimeout(() => { botSpeech.classList.remove('active'); }, 3000);
+        }
+
+        // Превращает обычный FEN в особую позицию после лазерного наказания:
+        // фигура игрока исчезает, фигура Gotham ОСТАЁТСЯ на своей клетке,
+        // очередь передаётся белым. Это специальное правило FreakyChess, не обычный шахматный ход.
+        function makeLaserCapturePosition(targetSquare) {
+            const fields = game.fen().split(/\s+/);
+            const ranks = fields[0].split('/');
+            const file = targetSquare.charCodeAt(0) - 97;
+            const rank = 8 - Number(targetSquare[1]);
+            if (file < 0 || file > 7 || rank < 0 || rank > 7) return false;
+
+            const expanded = ranks.map(row => {
+                const cells = [];
+                for (const ch of row) {
+                    if (/[1-8]/.test(ch)) {
+                        for (let n = 0; n < Number(ch); n++) cells.push('.');
+                    } else {
+                        cells.push(ch);
+                    }
+                }
+                return cells;
+            });
+
+            const targetPiece = expanded[rank][file];
+            if (!targetPiece || targetPiece === '.' || targetPiece === targetPiece.toLowerCase()) {
+                console.error('Laser target is not a white piece:', targetSquare);
+                return false;
+            }
+
+            // Убираем только цель лазера. Позиция фигуры Gotham не меняется.
+            expanded[rank][file] = '.';
+
+            const compressed = expanded.map(cells => {
+                let row = '', empty = 0;
+                for (const cell of cells) {
+                    if (cell === '.') empty++;
+                    else {
+                        if (empty) row += empty;
+                        empty = 0;
+                        row += cell;
+                    }
+                }
+                if (empty) row += empty;
+                return row;
+            }).join('/');
+
+            // Если лазер уничтожил ладью на исходной клетке, соответствующее право рокировки теряется.
+            let castling = fields[2] === '-' ? '' : fields[2];
+            if (targetSquare === 'a1') castling = castling.replace('Q', '');
+            if (targetSquare === 'h1') castling = castling.replace('K', '');
+            if (!castling) castling = '-';
+
+            const nextFullmove = Number(fields[5] || 1) + (fields[1] === 'b' ? 1 : 0);
+            const nextFen = [
+                compressed,
+                'w',                 // после наказания снова ход игрока
+                castling,
+                '-',                 // en-passant после специального действия сбрасывается
+                '0',                 // лазер считается взятием
+                String(nextFullmove)
+            ].join(' ');
+
+            const nextGame = new Chess();
+            if (!nextGame.load(nextFen)) {
+                console.error('Could not load laser position:', nextFen);
+                return false;
+            }
+            game = nextGame;
+            return true;
+        }
+
+        function archiveCurrentGameHistory(extraLine) {
+            const moves = game.history({ verbose: true });
+            moves.forEach(move => {
+                const color = move.color === 'w' ? 'WHITE' : 'GOTHAM';
+                historyArchive.push(`${color}: ${move.from}-${move.to}${move.promotion ? '=' + move.promotion.toUpperCase() : ''}`);
+            });
+            if (extraLine) historyArchive.push(extraLine);
+        }
+
+        function makeMove(from, to, isBot = false, promotionPiece = 'q') {
+            if (isAnimatingFx && isBot) return false;
+
+            const pieceToCapture = game.get(to);
+            const isCapture = pieceToCapture !== null;
+
+            // MR. WHAT — обычные шахматы, без наказаний.
+            if (currentCharacter === 'mrwhat') {
+                const move = game.move({ from, to, promotion: promotionPiece });
+                if (move === null) return false;
+                board.position(game.fen());
+                selectedSquare = null;
+                removeHints();
+                updateHistory();
+                if (isCapture) sayPhrase('capture');
+                checkGameStatus();
+                if (!isBot && !game.game_over() && !isGameOver) setTimeout(botMove, 1000);
+                return true;
+            }
+
+            // Gotham реагирует на потерю ферзя отдельным случайным наказанием.
+            // Лазер разрешён только в наказании №1 и в наказании за пат.
+            const isQueenBlunder = isBot && isCapture &&
+                pieceToCapture.color === 'w' && pieceToCapture.type === 'q';
+
+            if (isQueenBlunder) {
+                isAnimatingFx = true;
+                isBotThinking = false;
+                selectedSquare = null;
+                removeHints();
+                botSpeech.classList.remove('active');
+                botSpeech.innerText = '';
+
+                const targetSquare = to;
+                const punishmentChoice = Math.random();
+
+                const restoreGothamFace = () => {
+                    botVideo.pause();
+                    botVideo.onended = null;
+                    botVideo.style.opacity = '0';
+                    botFreak.style.opacity = '0';
+                    botStatic.style.opacity = '1';
+                    botVideo.loop = false;
+                    const defaultVideo = 'pics/gothamfreak/lasereyes.mp4';
+                    if (!botVideo.src.endsWith(defaultVideo)) {
+                        botVideo.src = defaultVideo;
+                        botVideo.load();
+                    }
+                };
+
+                const finishLaserPunishment = () => {
+                    restoreGothamFace();
+                    document.body.classList.remove('dark-mode');
+
+                    archiveCurrentGameHistory(
+                        `GOTHAM LASER: ${targetSquare.toUpperCase()} — queen vaporized; Gotham did not move`
+                    );
+
+                    const applied = makeLaserCapturePosition(targetSquare);
+                    if (!applied) {
+                        // Резервный вариант: если спецпозиция не загрузилась, Gotham делает обычный ход.
+                        const fallbackMove = game.move({ from, to, promotion: promotionPiece });
+                        if (fallbackMove) board.position(game.fen());
+                    } else {
+                        board.position(game.fen(), false);
+                    }
+
+                    updateHistory();
+                    checkGameStatus();
+                    isAnimatingFx = false;
+                    isBotThinking = false;
+                    document.querySelector('.bot-panel').style.opacity = '1';
+                };
+
+                const finishNormalGothamMove = () => {
+                    restoreGothamFace();
+                    const move = game.move({ from, to, promotion: promotionPiece });
+                    if (move) {
+                        board.position(game.fen());
+                        updateHistory();
+                        if (move.captured) sayPhrase('capture');
+                        checkGameStatus();
+                    }
+                    isAnimatingFx = false;
+                    isBotThinking = false;
+                    document.querySelector('.bot-panel').style.opacity = '1';
+                };
+
+                const playPunishmentVideo = (videoPath, darkenScreen, onFinished, muted = true) => {
+                    if (darkenScreen) document.body.classList.add('dark-mode');
+                    botFreak.style.opacity = '0';
+                    botStatic.style.opacity = '0';
+                    botVideo.style.opacity = '1';
+                    botVideo.pause();
+                    botVideo.loop = false;
+                    if (!botVideo.src.endsWith(videoPath)) {
+                        botVideo.src = videoPath;
+                        botVideo.load();
+                    }
+                    botVideo.currentTime = 0;
+                    botVideo.muted = muted;
+
+                    let finished = false;
+                    const finishOnce = () => {
+                        if (finished) return;
+                        finished = true;
+                        botVideo.removeEventListener('ended', finishOnce);
+                        onFinished();
+                    };
+                    botVideo.addEventListener('ended', finishOnce, { once: true });
+                    const playPromise = botVideo.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(() => setTimeout(finishOnce, 1800));
+                    }
+                };
+
+                if (punishmentChoice < 0.34) {
+                    // НАКАЗАНИЕ 1: затемнение → GIF → яркий лазер + вспышка + boom.
+                    // Gotham не двигается, имя не меняет цвет и ничего не произносит.
+                    playPunishmentVideo('pics/gothamfreak/lasereyes.mp4', true, () => {
+                        shootLaser(targetSquare);
+                        setTimeout(finishLaserPunishment, 1100);
+                    });
+                } else if (punishmentChoice < 0.67) {
+                    // НАКАЗАНИЕ 2: криповая рожа, ч/б экран и музыка до её естественного конца.
+                    // Никакого лазера. После окончания музыки — главное меню.
+                    document.body.classList.add('rage-mode');
+                    rageOverlay.classList.add('active');
+                    botStatic.style.opacity = '0';
+                    botFreak.style.opacity = '1';
+                    const scaryAudio = document.getElementById('scaryMusic');
+                    scaryAudio.pause();
+                    scaryAudio.currentTime = 0;
+                    const leaveAfterMusic = () => {
+                        scaryAudio.removeEventListener('ended', leaveAfterMusic);
+                        exitGame(true);
+                    };
+                    scaryAudio.addEventListener('ended', leaveAfterMusic, { once: true });
+                    scaryAudio.play().catch(() => {
+                        // Если браузер не разрешил воспроизведение, не оставляем игру зависшей.
+                        setTimeout(leaveAfterMusic, 1000);
+                    });
+                } else {
+                    // НАКАЗАНИЕ 3: только видео sacthequeen, затем настоящий шахматный ход Gotham.
+                    // Без затемнения, без лазера и без вспышки.
+                    playPunishmentVideo('pics/gothamfreak/sacthequeen.mp4', false, finishNormalGothamMove, false);
+                }
+                return true;
+            }
+            // Обычный ход Gotham или ход игрока.
+            const move = game.move({ from, to, promotion: promotionPiece });
+            if (move === null) return false;
+
+            board.position(game.fen());
+            selectedSquare = null;
+            removeHints();
+            updateHistory();
+
+            if (isBot && isCapture) {
+                const becameCreepy = registerPlayerPieceLoss(pieceToCapture);
+                if (!becameCreepy) sayPhrase('capture');
+            } else if (isBot) {
+                sayPhrase('myMove');
+            }
+
+            checkGameStatus();
+            if (!isBot && !game.game_over() && !isGameOver) setTimeout(botMove, 1000);
+            return true;
+        }
+
+        function setGothamCreepy(active) {
+            if (currentCharacter !== 'gotham') return;
+            botStatic.style.opacity = active ? '0' : '1';
+            botFreak.style.opacity = active ? '1' : '0';
+        }
+
+        function registerPlayerPieceLoss(piece) {
+            if (currentCharacter !== 'gotham' || !piece || piece.color !== 'w') return false;
+            const now = Date.now();
+            if (now - lastPlayerLossAt <= 15000) consecutivePlayerLosses++;
+            else consecutivePlayerLosses = 1;
+            lastPlayerLossAt = now;
+
+            // После двух потерь подряд Gotham становится криповым и произносит реплику только здесь.
+            if (consecutivePlayerLosses === 2) {
+                setGothamCreepy(true);
+                sayPhrase('blunder');
+                return true;
+            }
+            return false;
+        }
+
+        function botMove() {
+            if (isGameOver || game.game_over() || isBotThinking) return;
+            if (!stockfish) initStockfish();
+
+            // Wait until UCI options and the selected strength have been applied.
+            if (!stockfishReady) {
+                pendingBotMove = true;
+                return;
+            }
+
+            isBotThinking = true;
+            document.querySelector('.bot-panel').style.opacity = '0.5';
+            stockfish.postMessage('position fen ' + game.fen());
+            stockfish.postMessage('go depth ' + gameDepth);
+        }
+
+        function checkGameStatus() {
+            const body = document.body;
+            body.classList.remove('chess-check', 'chess-win');
+
+            if (game.in_checkmate()) {
+                isGameOver = true;
+                if (game.turn() === 'b') {
+                    // Мат поставил игрок: Gotham проиграл и признаёт поражение.
+                    body.classList.add('chess-win');
+                    sayPhrase('lose');
+                    triggerWinning();
+                } else {
+                    // Мат поставил Gotham: выигрывает бот.
+                    body.classList.add('chess-check');
+                    sayPhrase('win');
+                    triggerCooked();
+                }
+                return;
+            }
+
+            if (game.in_stalemate()) {
+                isGameOver = true;
+                triggerStalematePunishment();
+                return;
+            }
+
+            if (game.in_check()) {
+                body.classList.add('chess-check');
+                // turn === 'w': только что шах поставил Gotham.
+                // turn === 'b': игрок атаковал Gotham — бот не должен говорить, что игроку конец.
+                if (game.turn() === 'w') sayPhrase('check');
+                else sayPhrase('underPressure');
+                return;
+            }
+
+            if (game.in_draw() || game.in_threefold_repetition()) {
+                isGameOver = true;
+                sayPhrase('lose');
+                setTimeout(exitGame, 2500);
+            }
+        }
+
+        function triggerWinning() {
+            document.body.classList.add('slow-motion');
+            winningOverlay.classList.add('active');
+            setTimeout(() => {
+                winningOverlay.classList.remove('active');
+                document.body.classList.remove('slow-motion');
+                exitGame();
+            }, 4000);
+        }
+
+        function triggerCooked() {
+            cookedOverlay.classList.add('active');
+            setTimeout(() => {
+                cookedOverlay.classList.remove('active');
+                exitGame();
+            }, 3500);
+        }
+
+        function triggerStalematePunishment() {
+            if (currentCharacter !== 'gotham') {
+                sayPhrase('lose');
+                triggerCooked();
+                return;
+            }
+
+            // ПАТ: криповый аватар и лазер по каждой белой фигуре, включая короля.
+            // Никаких дополнительных затемнений или полноэкранных видео.
+            botVideo.pause();
+            botVideo.style.opacity = '0';
+            setGothamCreepy(true);
+            botSpeech.classList.remove('active');
+            botSpeech.innerText = '';
+
+            const targets = [];
+            const boardState = game.board();
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const piece = boardState[r][c];
+                    if (piece && piece.color === 'w') {
+                        const square = String.fromCharCode(97 + c) + String(8 - r);
+                        targets.push(square);
+                    }
+                }
+            }
+
+            let index = 0;
+            const fireNext = () => {
+                if (index >= targets.length) {
+                    triggerCooked();
+                    return;
+                }
+                const target = targets[index];
+                shootLaser(target);
+                const targetSquareEl = document.querySelector(`#myBoard .square-${target}`);
+                if (targetSquareEl) {
+                    const targetPieceImg = targetSquareEl.querySelector('img');
+                    if (targetPieceImg) setTimeout(() => { targetPieceImg.style.opacity = '0'; }, 140);
+                }
+                index++;
+                setTimeout(fireNext, 420);
+            };
+            setTimeout(fireNext, 350);
+        }
+
+        function shootLaser(targetSquare) {
+            const squareEl = document.querySelector(`#myBoard .square-${targetSquare}`);
+            const faceEl = document.getElementById('gotham-face-container');
+            if (!squareEl || !faceEl) return;
+
+            const squareRect = squareEl.getBoundingClientRect();
+            const faceRect = faceEl.getBoundingClientRect();
+            const targetX = squareRect.left + squareRect.width / 2;
+            const targetY = squareRect.top + squareRect.height / 2;
+            const startX = faceRect.left + faceRect.width / 2;
+            const startY = faceRect.top + faceRect.height / 2;
+            const dx = targetX - startX;
+            const dy = targetY - startY;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+            // Лазер рисуется поверх отдельного слоя затемнения.
+            laserBeam.style.left = startX + 'px';
+            laserBeam.style.top = startY + 'px';
+            laserBeam.style.width = length + 'px';
+            laserBeam.style.transform = `rotate(${angle}deg)`;
+            laserBeam.style.opacity = '1';
+
+            playSound('boomSound');
+
+            // Чистая белая вспышка поверх всего экрана.
+            flashOverlay.style.transition = 'none';
+            flashOverlay.style.opacity = '1';
+            setTimeout(() => {
+                flashOverlay.style.transition = 'opacity 0.4s ease';
+                flashOverlay.style.opacity = '0';
+            }, 90);
+
+            setTimeout(() => { laserBeam.style.opacity = '0'; }, 300);
+        }
+
+        function removeHints() { $('#myBoard .square-55d63').removeClass('highlight-hint highlight-capture'); }
+        function showHints(square) {
+            removeHints();
+            const moves = game.moves({ square: square, verbose: true });
+            moves.forEach(move => {
+                const targetSquare = $(`#myBoard .square-${move.to}`);
+                if (move.captured) targetSquare.addClass('highlight-capture'); else targetSquare.addClass('highlight-hint');
+            });
+        }
+
+        $('#myBoard').on('mousedown', '.square-55d63', function() {
+            if (game.turn() !== 'w' || game.game_over() || document.body.classList.contains('rage-mode') || isGameOver || isAnimatingFx) return;
+            const square = $(this).attr('data-square');
+            
+            if (selectedSquare && ($(this).hasClass('highlight-hint') || $(this).hasClass('highlight-capture'))) {
+                const piece = game.get(selectedSquare);
+                const isPawn = piece && piece.type === 'p';
+                const isLastRank = square[1] === '8'; 
+                
+                if (isPawn && isLastRank) {
+                    pendingPromotion = { from: selectedSquare, to: square };
+                    promotionModal.classList.add('active');
+                } else {
+                    makeMove(selectedSquare, square);
+                }
+            } 
+            else {
+                const piece = game.get(square);
+                if (piece && piece.color === 'w') { selectedSquare = square; showHints(square); } 
+                else { selectedSquare = null; removeHints(); }
+            }
+        });
+
+        document.querySelectorAll('.promo-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const piece = this.getAttribute('data-piece');
+                promotionModal.classList.remove('active');
+                if (pendingPromotion) {
+                    makeMove(pendingPromotion.from, pendingPromotion.to, false, piece);
+                    pendingPromotion = null;
+                }
+            });
+        });
+
+        function updateHistory() {
+            historyList.innerHTML = '';
+
+            const lines = historyArchive.slice();
+            const liveMoves = game.history({ verbose: true });
+            liveMoves.forEach(move => {
+                const color = move.color === 'w' ? 'WHITE' : (currentCharacter === 'gotham' ? 'GOTHAM' : 'MR. WHAT');
+                lines.push(`${color}: ${move.from}-${move.to}${move.promotion ? '=' + move.promotion.toUpperCase() : ''}`);
+            });
+
+            lines.forEach((line, index) => {
+                const item = document.createElement('div');
+                item.className = 'history-item';
+                item.innerText = `${index + 1}. ${line}`;
+                historyList.appendChild(item);
+            });
+            historyList.scrollTop = historyList.scrollHeight;
+        }
+
+        const config = { draggable: false, position: 'start', pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png' };
+
+        function startGame(depth, level, elo) {
+            playSound('clickSound');
+            gameDepth = parseInt(depth, 10);
+            selectedElo = parseInt(elo, 10) || 150;
+            stockfishReady = false;
+            pendingBotMove = false;
+            isAnimatingFx = false; 
+            isGameOver = false;
+            isBotThinking = false;
+            historyArchive = [];
+            consecutivePlayerLosses = 0;
+            lastPlayerLossAt = 0;
+            document.querySelector('.bot-panel').style.opacity = '1';
+            botFreak.style.opacity = '0';
+            botStatic.style.opacity = '1';
+            botVideo.style.opacity = '0';
+            botSpeech.classList.remove('active');
+            
+            if (currentCharacter === 'gotham') { 
+                botStatic.src = 'pics/gothamfreak/gothamfreak_avatar.png'; 
+                botVideo.src = 'pics/gothamfreak/lasereyes.mp4';
+                botFreak.style.opacity = '0'; 
+                botNameDisplay.innerText = 'GoThamFreakChess'; 
+                botNameDisplay.style.color = '#ff4500'; 
+            } else { 
+                botStatic.src = 'pics/mrwhat/mrwhat_avatar.png'; 
+                botVideo.src = '';
+                botFreak.style.opacity = '0'; 
+                botNameDisplay.innerText = 'MrWhat'; 
+                botNameDisplay.style.color = '#00bfff'; 
+            }
+
+            mainScreen.style.display = 'none'; difficultyScreen.classList.remove('active');
+            
+            setTimeout(() => { 
+                gameScreen.classList.add('active');
+                if (!board) { board = Chessboard('myBoard', config); } else { board.start(); }
+                game = new Chess(); historyArchive = []; selectedSquare = null; removeHints(); updateHistory();
+                document.body.classList.remove('chess-check', 'chess-win', 'rage-mode', 'slow-motion', 'dark-mode');
+                sayPhrase('start');
+            }, 300); 
+        }
+
+        function exitGame(silent = false) {
+            if (!silent) playSound('clickSound');
+            gameScreen.classList.remove('active');
+            document.body.classList.remove('chess-check', 'chess-win', 'rage-mode', 'slow-motion', 'dark-mode');
+            if (stockfish) { stockfish.terminate(); stockfish = null; }
+            const scaryAudio = document.getElementById('scaryMusic');
+            scaryAudio.pause();
+            scaryAudio.currentTime = 0;
+            cookedOverlay.classList.remove('active');
+            winningOverlay.classList.remove('active');
+            rageOverlay.classList.remove('active');
+            isAnimatingFx = false;
+            isGameOver = false;
+            isBotThinking = false;
+            botVideo.pause();
+            botVideo.onended = null;
+            botVideo.style.opacity = '0';
+            botFreak.style.opacity = '0';
+            botStatic.style.opacity = '1';
+            botSpeech.classList.remove('active');
+            flashOverlay.style.opacity = '0';
+            laserBeam.style.opacity = '0';
+            document.body.classList.remove('dark-mode');
+            setTimeout(() => { mainScreen.style.display = 'flex'; }, 400);
+        }
+    </script>
+</body>
+</html>
