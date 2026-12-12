@@ -204,9 +204,29 @@
             .news-heading { font-size: 1rem; letter-spacing: 2px; }
         }
 
+
+        #language-gate { position:fixed; inset:0; z-index:12000; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,#242424 0%,#090909 72%); }
+        #language-gate.hidden { display:none; }
+        .language-gate-inner { width:min(760px,92vw); text-align:center; }
+        .language-gate-title { margin:0 0 34px; color:#fff; font:900 clamp(1.7rem,5vw,3rem) 'Courier New',monospace; letter-spacing:3px; text-shadow:0 0 22px #777; }
+        .language-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+        .language-option { min-height:220px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; color:#fff; background:linear-gradient(145deg,#242424,#101010); border:1px solid #666; box-shadow:0 12px 35px #000; cursor:pointer; font:900 1.15rem 'Courier New',monospace; transition:.18s ease; }
+        .language-option:hover { border-color:#fff; transform:translateY(-4px); box-shadow:0 0 24px #555; }
+        .language-flag { font-size:clamp(4rem,10vw,6rem); line-height:1; }
+        @media(max-width:520px){.language-options{gap:12px}.language-option{min-height:170px;font-size:.9rem}.language-gate-title{letter-spacing:1px}}
+
     </style>
 </head>
 <body>
+    <div id="language-gate">
+        <div class="language-gate-inner">
+            <h1 class="language-gate-title">CHOOSE YOUR LANGUAGE</h1>
+            <div class="language-options">
+                <button class="language-option" type="button" onclick="chooseStartupLanguage('ru')"><span class="language-flag">🇷🇺</span><span>РУССКИЙ</span></button>
+                <button class="language-option" type="button" onclick="chooseStartupLanguage('en')"><span class="language-flag">🇺🇸</span><span>ENGLISH</span></button>
+            </div>
+        </div>
+    </div>
 
 
     <div id="news-modal" role="dialog" aria-modal="true" aria-labelledby="news-heading">
@@ -218,11 +238,14 @@
             <div class="news-layout">
                 <aside class="news-sidebar">
                     <div class="news-sidebar-label">ЛЕНТА НОВОСТЕЙ</div>
+                    <button class="news-tab active" type="button" data-news-id="v031" aria-current="page">
+                        <span data-i18n="v031Title">[0.3.1] ЛАЗЕРНЫЙ ХАОС</span> <span class="latest-tag" data-i18n="fresh">● СВЕЖАЯ</span>
+                    </button>
+                    <button class="news-tab" type="button" data-news-id="v03">
+                        <span data-i18n="v03Title">[0.3] НУ ТАК ПОРАБОТАТЬ СЛЕГКА...</span>
+                    </button>
                     <button class="news-tab" type="button" data-news-id="birth">
                         <span data-i18n="birth">РОЖДЕНИЕ FREAKYCHESS</span>
-                    </button>
-                    <button class="news-tab active" type="button" data-news-id="v03" aria-current="page">
-                        <span data-i18n="v03Title">[0.3] НУ ТАК ПОРАБОТАТЬ СЛЕГКА...</span> <span class="latest-tag" data-i18n="fresh">● СВЕЖАЯ</span>
                     </button>
                     <button class="news-tab" type="button" data-news-id="v02">
                         <span data-i18n="v02Title">[0.2] ВРЕМЯ ПОРАБОТАТЬ НАД СОБОЙ!</span>
@@ -282,12 +305,12 @@
                 <div class="player-name">MrWhat</div>
             </button>
             <button class="player-wrapper" id="news-card" type="button" onclick="openNews()">
-                <div class="photo-card menu-art-card news-card"><span class="menu-card-symbol">N!</span></div>
+                <div class="photo-card menu-art-card news-card" style="background-image:url('pics/news.png');background-size:cover;background-position:center"><span class="menu-card-symbol"></span></div>
                 <div class="divider"></div>
                 <div class="player-name" data-i18n="newsCard">НОВОСТИ</div>
             </button>
             <button class="player-wrapper" id="custom-card" type="button" onclick="openCustomization()">
-                <div class="photo-card menu-art-card custom-card"><span class="menu-card-symbol">⚙</span></div>
+                <div class="photo-card menu-art-card custom-card" style="background-image:url('pics/custom.png');background-size:cover;background-position:center"><span class="menu-card-symbol"></span></div>
                 <div class="divider"></div>
                 <div class="player-name" data-i18n="customCard">КАСТОМИЗАЦИЯ</div>
             </button>
@@ -314,7 +337,6 @@
 
     <div id="game-screen">
         <button id="exit-game-btn" onclick="exitGame()">✖ EXIT</button>
-        <button onclick="testLaser()" style="position: absolute; top: 20px; left: 20px; background: #ff4500; color: white; border: none; padding: 10px 20px; font-weight: bold; cursor: pointer; z-index: 400; border-radius: 5px;">TEST LASER</button>
 
         <div id="laser-beam"></div>
         <div id="flash-overlay"></div>
@@ -388,6 +410,20 @@
 
     <script>
 
+        function chooseStartupLanguage(lang) {
+            applyLanguage(lang);
+            const gate = document.getElementById('language-gate');
+            if (gate) gate.classList.add('hidden');
+        }
+        // First visit always asks for a language; later visits retain the saved choice.
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedLanguage = localStorage.getItem('fc-language');
+            if (savedLanguage === 'ru' || savedLanguage === 'en') {
+                applyLanguage(savedLanguage);
+                document.getElementById('language-gate')?.classList.add('hidden');
+            }
+        });
+
         // News window controls
         const newsModal = document.getElementById('news-modal');
         const newsCloseBtn = document.getElementById('news-close-btn');
@@ -396,12 +432,12 @@
         const customItems = document.getElementById('custom-items');
         let activeCustomTab = 'language';
         const translations = {
-            ru: { v03Date:'ОБНОВЛЕНИЕ · ВЕРСИЯ 0.3', v03Title:'[0.3] НУ ТАК ПОРАБОТАТЬ СЛЕГКА...', v03P1:'Итак, я сделал более мемные анимки и фразы, так что не заскучаешь. А так же:', v03L1:'Небольшие исправления багов.', v03L2:'Всё ещё куча планов!', v03Sign:'А я — uxaxaxaxa. Один-единственный.', v02Date:'ОБНОВЛЕНИЕ · ВЕРСИЯ 0.2', v02Title:'[0.2] ВРЕМЯ ПОРАБОТАТЬ НАД СОБОЙ!', v02P1:'Итак, встречаем нашу аудиторию с запада: теперь FreakyChess доступен на русском и английском. Большего и не нужно!', v02P2:'А так же встречайте:', v02L1:'Кастомизация шахматной доски.', v02L2:'Кастомизация заднего фона.', v02L3:'Да, ещё прошёлся по мелким багам.', v02Sign:'А я — uxaxaxaxa. Один-единственный.', newsDate:'ПЕРВАЯ ЗАПИСЬ · FREAKYCHESS', newsP1:'Рождение моего первого прекрасного проекта. Добро пожаловать в уголок безумия и мемов!', newsP2:'Если ты ларпишь шахматы так же, как я, и видел всеми любимые мемы с GothamChess, тебе очень понравится сыграть в это.', newsP3:'Пока ты читаешь, вот список того, что я тут наколдовал:', newsL1:'Два полностью рабочих персонажа: MrWhat и GothamFreakChess.', newsL2:'Жаль, но пока очень некорректные уровни сложности.', newsL3:'Очень прикольные наказания от Готэма.', newsL4:'Музыка на заднем фоне.', newsL5:'Ну и множество планов!', newsSign:'А я — uxaxaxaxa. Один-единственный.', newsTitle:'НОВОСТИ', newsCard:'НОВОСТИ', customTitle:'КАСТОМИЗАЦИЯ', customCard:'КАСТОМИЗАЦИЯ', newsFeed:'ЛЕНТА НОВОСТЕЙ', fresh:'● СВЕЖАЯ', birth:'РОЖДЕНИЕ FREAKYCHESS', languageLabel:'ЯЗЫК', backgroundLabel:'ФОН МЕНЮ', boardLabel:'ШАХМАТНАЯ ДОСКА', bgWood:'Деревянная текстура', bgDark:'Чёрный', bgMidnight:'Полуночный', boardDefault:'Стандартная', boardClassic:'Классическая', boardIce:'Ледяная', boardNeon:'Неоновая', customNote:'Настройки сохраняются автоматически на этом устройстве. Молния означает Boosty-контент.', customLanguageRu:'Русский', customLanguageEn:'English', customWood:'Дерево', customDark:'Чёрный', customMidnight:'Полночь', customBoardDefault:'Стандартная', customBoardClassic:'Классическая', customBoardIce:'Ледяная', customBoardNeon:'Неоновая', customBoosted:'BOOSTED · СКОРО', customLocked:'Скоро на Boosty', closeNews:'Закрыть новости', closeCustom:'Закрыть кастомизацию', back:'НАЗАД', musicOn:'🔊 Включить музыку', musicOff:'🔇 Выключить музыку' },
-            en: { v03Date:'UPDATE · VERSION 0.3', v03Title:'[0.3] JUST A LITTLE MORE WORK...', v03P1:'I made the animations and voice lines even more meme-worthy, so you will not get bored. Also:', v03L1:'Minor bug fixes.', v03L2:'Still plenty of plans!', v03Sign:'And I am uxaxaxaxa. One of a kind.', v02Date:'UPDATE · VERSION 0.2', v02Title:'[0.2] TIME TO WORK ON OURSELVES!', v02P1:'And now, welcome to our audience in the West: FreakyChess is now available in Russian and English. That is all we need for now!', v02P2:'And here is what else is new:', v02L1:'Chessboard customization.', v02L2:'Background customization.', v02L3:'And yes, I fixed a few minor bugs.', v02Sign:'And I am uxaxaxaxa. One of a kind.', newsDate:'FIRST POST · FREAKYCHESS', newsP1:'The birth of my first wonderful project. Welcome to a corner of madness and memes!', newsP2:'If you LARP chess like I do and have seen the beloved GothamChess memes, you will probably enjoy playing this.', newsP3:'While you are reading, here is what I have put together:', newsL1:'Two fully playable characters: MrWhat and GothamFreakChess.', newsL2:'Sadly, the difficulty levels are still very inaccurate.', newsL3:'Some pretty fun punishments from Gotham.', newsL4:'Background music.', newsL5:'And plenty of plans!', newsSign:'And I am uxaxaxaxa. One of a kind.', newsTitle:'NEWS', newsCard:'NEWS', customTitle:'CUSTOMIZATION', customCard:'CUSTOMIZATION', newsFeed:'NEWS FEED', fresh:'● NEW', birth:'THE BIRTH OF FREAKYCHESS', languageLabel:'LANGUAGE', backgroundLabel:'MENU BACKGROUND', boardLabel:'CHESSBOARD THEME', bgWood:'Wood texture', bgDark:'Black', bgMidnight:'Midnight', boardDefault:'Default', boardClassic:'Classic', boardIce:'Ice', boardNeon:'Neon', customNote:'Settings are saved automatically on this device. The lightning icon marks Boosty content.', customLanguageRu:'Russian', customLanguageEn:'English', customWood:'Wood', customDark:'Black', customMidnight:'Midnight', customBoardDefault:'Default', customBoardClassic:'Classic', customBoardIce:'Ice', customBoardNeon:'Neon', customBoosted:'BOOSTED · SOON', customLocked:'Coming to Boosty', closeNews:'Close news', closeCustom:'Close customization', back:'BACK', musicOn:'🔊 Enable Music', musicOff:'🔇 Disable Music' }
+            ru: { v031Date:'ОБНОВЛЕНИЕ · ВЕРСИЯ 0.3.1', v031Title:'[0.3.1] ЛАЗЕРНЫЙ ХАОС', v031P1:'Довольно огромный патч с изменениями, которые бросаются в глаза сразу. Мистер What стал более разговорчивым, а Готэм — ещё злее!', v031L1:'Пять фраз Mr What.', v031L2:'Полное истребление ваших фигур от Готэма!', v031L3:'Более удобный выбор языка.', v031L4:'Намёки на подключение Boosty.', v031Soon:'СКОРО: Полная переработка Stockfish; переработанная версия для телефонов; появление в соцсетях; новый персонаж, некий мистер М. 👀 (Спасибо adjiare gudju за картинки!)', v03Date:'ОБНОВЛЕНИЕ · ВЕРСИЯ 0.3', v03Title:'[0.3] НУ ТАК ПОРАБОТАТЬ СЛЕГКА...', v03P1:'Итак, я сделал более мемные анимки и фразы, так что не заскучаешь. А так же:', v03L1:'Небольшие исправления багов.', v03L2:'Всё ещё куча планов!', v03Sign:'А я — uxaxaxaxa. Один-единственный.', v02Date:'ОБНОВЛЕНИЕ · ВЕРСИЯ 0.2', v02Title:'[0.2] ВРЕМЯ ПОРАБОТАТЬ НАД СОБОЙ!', v02P1:'Итак, встречаем нашу аудиторию с запада: теперь FreakyChess доступен на русском и английском. Большего и не нужно!', v02P2:'А так же встречайте:', v02L1:'Кастомизация шахматной доски.', v02L2:'Кастомизация заднего фона.', v02L3:'Да, ещё прошёлся по мелким багам.', v02Sign:'А я — uxaxaxaxa. Один-единственный.', newsDate:'ПЕРВАЯ ЗАПИСЬ · FREAKYCHESS', newsP1:'Рождение моего первого прекрасного проекта. Добро пожаловать в уголок безумия и мемов!', newsP2:'Если ты ларпишь шахматы так же, как я, и видел всеми любимые мемы с GothamChess, тебе очень понравится сыграть в это.', newsP3:'Пока ты читаешь, вот список того, что я тут наколдовал:', newsL1:'Два полностью рабочих персонажа: MrWhat и GothamFreakChess.', newsL2:'Жаль, но пока очень некорректные уровни сложности.', newsL3:'Очень прикольные наказания от Готэма.', newsL4:'Музыка на заднем фоне.', newsL5:'Ну и множество планов!', newsSign:'А я — uxaxaxaxa. Один-единственный.', newsTitle:'НОВОСТИ', newsCard:'НОВОСТИ', customTitle:'КАСТОМИЗАЦИЯ', customCard:'КАСТОМИЗАЦИЯ', newsFeed:'ЛЕНТА НОВОСТЕЙ', fresh:'● СВЕЖАЯ', birth:'РОЖДЕНИЕ FREAKYCHESS', languageLabel:'ЯЗЫК', backgroundLabel:'ФОН МЕНЮ', boardLabel:'ШАХМАТНАЯ ДОСКА', bgWood:'Деревянная текстура', bgDark:'Чёрный', bgMidnight:'Полуночный', boardDefault:'Стандартная', boardClassic:'Классическая', boardIce:'Ледяная', boardNeon:'Неоновая', customNote:'Настройки сохраняются автоматически на этом устройстве. Молния означает Boosty-контент.', customLanguageRu:'Русский', customLanguageEn:'English', customWood:'Дерево', customDark:'Чёрный', customMidnight:'Полночь', customBoardDefault:'Стандартная', customBoardClassic:'Классическая', customBoardIce:'Ледяная', customBoardNeon:'Неоновая', customBoosted:'BOOSTED · СКОРО', customLocked:'Скоро на Boosty', closeNews:'Закрыть новости', closeCustom:'Закрыть кастомизацию', back:'НАЗАД', musicOn:'🔊 Включить музыку', musicOff:'🔇 Выключить музыку' },
+            en: { v031Date:'UPDATE · VERSION 0.3.1', v031Title:'[0.3.1] LASER CHAOS', v031P1:'A pretty huge patch with changes you will notice immediately. Mr What has become more talkative, and Gotham has become even angrier!', v031L1:'Five Mr What voice lines.', v031L2:'The complete annihilation of your pieces by Gotham!', v031L3:'A more convenient language selection screen.', v031L4:'Hints at upcoming Boosty integration.', v031Soon:'COMING SOON: A complete Stockfish overhaul; a redesigned mobile version; social media presence; a new character, a certain Mr. M. 👀 (Thanks to adjiare gudju for the artwork!)', v03Date:'UPDATE · VERSION 0.3', v03Title:'[0.3] JUST A LITTLE MORE WORK...', v03P1:'I made the animations and voice lines even more meme-worthy, so you will not get bored. Also:', v03L1:'Minor bug fixes.', v03L2:'Still plenty of plans!', v03Sign:'And I am uxaxaxaxa. One of a kind.', v02Date:'UPDATE · VERSION 0.2', v02Title:'[0.2] TIME TO WORK ON OURSELVES!', v02P1:'And now, welcome to our audience in the West: FreakyChess is now available in Russian and English. That is all we need for now!', v02P2:'And here is what else is new:', v02L1:'Chessboard customization.', v02L2:'Background customization.', v02L3:'And yes, I fixed a few minor bugs.', v02Sign:'And I am uxaxaxaxa. One of a kind.', newsDate:'FIRST POST · FREAKYCHESS', newsP1:'The birth of my first wonderful project. Welcome to a corner of madness and memes!', newsP2:'If you LARP chess like I do and have seen the beloved GothamChess memes, you will probably enjoy playing this.', newsP3:'While you are reading, here is what I have put together:', newsL1:'Two fully playable characters: MrWhat and GothamFreakChess.', newsL2:'Sadly, the difficulty levels are still very inaccurate.', newsL3:'Some pretty fun punishments from Gotham.', newsL4:'Background music.', newsL5:'And plenty of plans!', newsSign:'And I am uxaxaxaxa. One of a kind.', newsTitle:'NEWS', newsCard:'NEWS', customTitle:'CUSTOMIZATION', customCard:'CUSTOMIZATION', newsFeed:'NEWS FEED', fresh:'● NEW', birth:'THE BIRTH OF FREAKYCHESS', languageLabel:'LANGUAGE', backgroundLabel:'MENU BACKGROUND', boardLabel:'CHESSBOARD THEME', bgWood:'Wood texture', bgDark:'Black', bgMidnight:'Midnight', boardDefault:'Default', boardClassic:'Classic', boardIce:'Ice', boardNeon:'Neon', customNote:'Settings are saved automatically on this device. The lightning icon marks Boosty content.', customLanguageRu:'Russian', customLanguageEn:'English', customWood:'Wood', customDark:'Black', customMidnight:'Midnight', customBoardDefault:'Default', customBoardClassic:'Classic', customBoardIce:'Ice', customBoardNeon:'Neon', customBoosted:'BOOSTED · SOON', customLocked:'Coming to Boosty', closeNews:'Close news', closeCustom:'Close customization', back:'BACK', musicOn:'🔊 Enable Music', musicOff:'🔇 Disable Music' }
         };
         const newsArticle = document.querySelector('.news-article');
         const birthArticleHTML = newsArticle.innerHTML;
-        let selectedNews = 'v03';
+        let selectedNews = 'v031';
         function renderNews(id) {
             selectedNews = id;
             const lang = localStorage.getItem('fc-language') || 'ru';
@@ -415,6 +451,10 @@
                 newsArticle.innerHTML = birthArticleHTML;
                 newsArticle.querySelectorAll('[data-i18n]').forEach(el => { const key = el.dataset.i18n; if (t[key]) el.textContent = t[key]; });
                 const heading = newsArticle.querySelector('h2'); if (heading) heading.textContent = t.birth;
+                return;
+            }
+            if (id === 'v031') {
+                newsArticle.innerHTML = `<div class="news-date">${t.v031Date}</div><h2>${t.v031Title}</h2><p>${t.v031P1}</p><p><strong>${lang === 'en' ? 'COMING IN THIS PATCH:' : 'ВАС ЖДУТ:'}</strong></p><ul><li>${t.v031L1}</li><li>${t.v031L2}</li><li>${t.v031L3}</li><li>${t.v031L4}</li></ul><p><strong>${lang === 'en' ? 'COMING SOON:' : 'СКОРО:'}</strong> ${t.v031Soon}</p><div class="news-signature"><p>${t.v03Sign}</p><div class="news-socials">TIKTOK&nbsp;&nbsp;·&nbsp;&nbsp;TELEGRAM&nbsp;&nbsp;·&nbsp;&nbsp;STEAM</div></div>`;
                 return;
             }
             if (id === 'v03') {
@@ -449,7 +489,7 @@
         function closeNews() { newsModal.classList.remove('active'); document.getElementById('news-card').focus(); }
         function openCustomization() { if (typeof playSound === 'function') playSound('clickSound'); customModal.classList.add('active'); customCloseBtn.focus(); }
         function closeCustomization() { customModal.classList.remove('active'); document.getElementById('custom-card').focus(); }
-        renderNews('v03');
+        renderNews('v031');
         newsCloseBtn.addEventListener('click', closeNews);
         customCloseBtn.addEventListener('click', closeCustomization);
         newsModal.addEventListener('click', event => { if (event.target === newsModal) closeNews(); });
@@ -518,18 +558,33 @@
         })();
 
         const botPhrases = {
-            gotham: { start: ["Let's see how long you last.", "Another victim."], myMove: ["Interesting.", "Predictable."], capture: ["Gotcha.", "I'll take that."], blunder: ["Are you serious?", "Fuck you."], check: ["Check. You're in trouble."], win: ["GG. Too easy.", "Fuck you, I win."], lose: ["What? Impossible.", "You cheated."] },
-            mrwhat: { start: ["Yo, what's up.", "Let's go!"], myMove: ["What? That's your move?", "Wait, what?"], capture: ["", ""], blunder: ["What the fuck, bro?", "What was that?!"], check: ["What? Check? Okay, okay."], win: ["What? I won! Let's go!"], lose: ["What? No way!"] }
+            gotham: {
+                start: ["Let's see how long you last.", "Another victim."],
+                myMove: ["Interesting.", "Predictable."],
+                capture: ["Gotcha.", "I'll take that."],
+                blunder: ["Fuck you.", "Are you serious?", "What are you doing?", "You cannot be serious."],
+                check: ["Check. You're in trouble.", "Are you serious?"],
+                win: ["GG. Too easy.", "Fuck you, I win."],
+                lose: ["What? Impossible.", "You cheated."]
+            },
+            mrwhat: { start: ["Yo, what's up.", "Let's go!"], myMove: ["What? That's your move?", "Wait, what?"], capture: ["Gotcha!", "What the hell?"], blunder: ["What the fuck, bro?", "What was that?!", "You piece of shit!", "Bullshit!", "Get the fuck out!"], check: ["What? Check? Okay, okay."], win: ["What? I won! Let's go!"], lose: ["What? No way!"] }
         };
-
         const botSounds = {
-            gotham: { start: "sounds/gothamfreak/gothamareyourerious.mp3", capture: "sounds/gothamfreak/gothamfuckyou.mp3", blunder: "sounds/gothamfreak/gothamfuckyou.mp3", check: "sounds/gothamfreak/gothamfuckyou.mp3", win: "sounds/gothamfreak/gothamfuckyou.mp3", lose: "sounds/gothamfreak/gothamfuckyou.mp3" },
+            gotham: {
+                start: ["sounds/gothamfreak/gothamareyourerious.mp3"],
+                capture: ["sounds/gothamfreak/gothamfuckyou.mp3", "sounds/gothamfreak/gothamfuckyourself.mp3"],
+                blunder: ["sounds/gothamfreak/gothamfuckyou.mp3", "sounds/gothamfreak/gothamareyourerious.mp3", "sounds/gothamfreak/gothamfuckyourself.mp3"],
+                check: ["sounds/gothamfreak/gothamfuckyou.mp3", "sounds/gothamfreak/gothamfuckyourself.mp3"],
+                win: ["sounds/gothamfreak/gothamfuckyou.mp3", "sounds/gothamfreak/gothamfuckyourself.mp3"],
+                lose: ["sounds/gothamfreak/gothamareyourerious.mp3"]
+            },
             mrwhat: {
-                start: "",
+                start: ["sounds/mrwhat/mrwhatthefuck.mp3", "sounds/mrwhat/mrwhatbullshit.mp3"],
                 capture: ["sounds/mrwhat/mrfuckyou.mp3", "sounds/mrwhat/mrwhatthefuck.mp3"],
-                blunder: ["sounds/mrwhat/mryoupieceofshit.mp3", "sounds/mrwhat/mrwhatbullshit.mp3", "sounds/mrwhat/mrgetthefuckout.mp3"],
-                win: ["sounds/mrwhat/mrfuckyou.mp3"],
-                lose: ["sounds/mrwhat/mrwhatthefuck.mp3"]
+                blunder: ["sounds/mrwhat/mryoupieceofshit.mp3", "sounds/mrwhat/mrwhatbullshit.mp3", "sounds/mrwhat/mrgetthefuckout.mp3", "sounds/mrwhat/mrfuckyou.mp3", "sounds/mrwhat/mrwhatthefuck.mp3"],
+                check: ["sounds/mrwhat/mrwhatbullshit.mp3", "sounds/mrwhat/mrgetthefuckout.mp3"],
+                win: ["sounds/mrwhat/mrfuckyou.mp3", "sounds/mrwhat/mrgetthefuckout.mp3"],
+                lose: ["sounds/mrwhat/mrwhatthefuck.mp3", "sounds/mrwhat/mryoupieceofshit.mp3"]
             }
         };
 
@@ -859,13 +914,13 @@
                     botSpeech.classList.add('active');
                     clearTimeout(window.speechTimeout);
                     window.speechTimeout = setTimeout(() => botSpeech.classList.remove('active'), 2600);
-                    const voice = new Audio('sounds/gothamfreak/gothamfuckyou.mp3');
+                    const voicePaths = ['sounds/gothamfreak/gothamfuckyou.mp3','sounds/gothamfreak/gothamfuckyou.mp3','sounds/gothamfreak/gothamfuckyourself.mp3','sounds/gothamfreak/gothamareyourerious.mp3'];
+                    const voice = new Audio(voicePaths[Math.floor(Math.random() * voicePaths.length)]);
                     voice.play().catch(error => console.warn('[FC 0.3] Gotham voice unavailable:', error));
                 };
 
                 // Наказания №2 и №3 остаются привязаны ИСКЛЮЧИТЕЛЬНО к потере ферзя.
                 if (capturedType === 'q') {
-                    playGothamCatchphrase();
                     const choice = Math.random() < 0.5 ? 2 : 3;
                     if (choice === 2) {
                         document.body.classList.add('rage-mode');
@@ -1093,23 +1148,9 @@
 
         function playGothamQueenSacrifice() {
             const voice = new Audio('sounds/gothamfreak/gothamfuckyou.mp3');
-            voice.play().catch(error => console.warn('[FC 0.3] Gotham voice unavailable:', error));
+            voice.play().catch(error => console.warn('[FC 0.3.1] Gotham voice unavailable:', error));
             const capturedSquare = game.history({ verbose: true }).slice(-1)[0]?.to || null;
             if (capturedSquare) setTimeout(() => shootLaser(capturedSquare), 90);
-        }
-
-        function testLaser() {
-            const boardState = game.board();
-            const valuablePieces = [];
-            for (let r = 0; r < 8; r++) {
-                for (let c = 0; c < 8; c++) {
-                    const piece = boardState[r][c];
-                    if (piece && piece.color === 'w' && ['q','r','b','n'].includes(piece.type)) valuablePieces.push(piece.square);
-                }
-            }
-            if (valuablePieces.length > 0) {
-                shootLaser(valuablePieces[0]); 
-            }
         }
 
         function shootLaser(targetSquare) {
@@ -1132,7 +1173,7 @@
             const targetX = squareRect.left + squareRect.width / 2;
             const targetY = squareRect.top + squareRect.height / 2;
             const startX = faceRect.left + faceRect.width / 2;
-            const startY = faceRect.top + faceRect.height / 2;
+            const startY = faceRect.top + faceRect.height * 0.34;
             const dx = targetX - startX, dy = targetY - startY;
             const length = Math.hypot(dx, dy);
             const angle = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -1143,14 +1184,11 @@
             laserBeam.style.width = length + 'px';
             laserBeam.style.left = startX + 'px';
             laserBeam.style.top = startY + 'px';
-            laserBeam.style.transform = `rotate(${angle}deg) scaleX(0)`;
+            laserBeam.style.transform = `rotate(${angle}deg) scaleX(1)`;
             laserBeam.style.opacity = '1';
             laserBeam.style.zIndex = '99999';
-            requestAnimationFrame(() => {
-                laserBeam.style.transition = 'transform 130ms ease-out, opacity 220ms ease 180ms';
-                laserBeam.style.transform = `rotate(${angle}deg) scaleX(1)`;
-            });
-            setTimeout(() => { laserBeam.style.opacity = '0'; }, 330);
+            // Мгновенное попадание: луч не удлиняется и не летит к фигуре.
+            setTimeout(() => { laserBeam.style.opacity = '0'; }, 95);
 
             // Фигура растворяется сразу после попадания. Скрываем и внутренний img, и контейнерную подсказку.
             const pieceImg = squareEl.querySelector('img');
